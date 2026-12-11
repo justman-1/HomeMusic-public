@@ -72,6 +72,7 @@ class TasteTrack:
     last_played: datetime | None = None
     last_event: datetime | None = None  # any event of the user with it (the seeds' 30 days)
     liked: bool = False  # own ♥ now
+    liked_since: datetime | None = None  # when the current ♥ started (favorites ledger)
     downloaded: bool = False  # the user downloaded it themselves
     track: CatalogTrack | None = None  # the catalog record (artist ref for Deezer radio)
     positive_raw: float = 0.0
@@ -255,6 +256,7 @@ async def build_profile(s: AsyncSession, user: User, now: datetime | None = None
         if t is None:
             continue
         t.liked = True
+        t.liked_since = state.since
         if state.since and state.since >= now - timedelta(days=HISTORY_DAYS):
             t.score += W_LIKE * decay(state.since, now)
         t.last_event = max(filter(None, [t.last_event, state.since]), default=None)

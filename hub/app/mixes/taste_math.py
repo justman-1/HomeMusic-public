@@ -363,6 +363,7 @@ def _calculate(snapshot, *, now, timezone, mode, experiment, version="v2", trace
         t = get_track(st.ref, st.nd_id)
         if t:
             t.liked = True
+            t.liked_since = st.since
             t.last_event = max(filter(None, (t.last_event, st.since)), default=None)
             counted = bool(st.since and st.since >= cutoff)
             if counted:
