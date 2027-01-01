@@ -52,7 +52,7 @@ async def env(hub_env, monkeypatch):
     # Navidrome: users and passwords, stars per user; "boris" uses the player only and never opened the Hub
     nd = {"users": {"admin": {"password": "adminpw", "isAdmin": True, "name": "Admin"},
                     "boris": {"password": "borispw", "isAdmin": False, "name": "Борис"}},
-          "stars": {"admin": ["s1", "s2"]}, "logins": 0}
+          "stars": {"admin": ["s1", "s2"]}, "logins": 0, "players": []}
 
     def canonical_name(name: str) -> str:
         key = name.encode().lower()
@@ -87,6 +87,8 @@ async def env(hub_env, monkeypatch):
             return httpx.Response(200, json={"token": "jwt-admin"})
         if request.headers.get("x-nd-authorization") != "Bearer jwt-admin":
             return httpx.Response(401)
+        if request.url.path == "/api/player":
+            return httpx.Response(200, json=nd["players"]) if nd["players"] is not None else httpx.Response(500)
         if request.method == "GET":
             return httpx.Response(200, json=[
                 {"id": f"nd-{name}", "userName": name, "name": u["name"], "isAdmin": u["isAdmin"],
@@ -568,6 +570,7 @@ async def test_admin_user_list_with_spending_and_songs(env):
     inv = await make_invite(env["admin"], "Анна")
     async with env["client"]() as c:
         await c.post("/api/auth/register", json={"code": inv["code"], "username": "anna", "password": "secret1"})
+    env["nd"]["players"] = [{"userId": "nd-boris", "client": "Tempus", "lastSeen": "2026-10-19T22:39:46.062261113Z"}]
     async with session_scope() as s:
         from sqlalchemy import select
 
@@ -613,6 +616,23 @@ async def test_admin_user_list_with_spending_and_songs(env):
     assert (await env["admin"].get("/api/admin/users/999")).status_code == 404
     # the admin token is reused, not fetched for every call
     assert env["nd"]["logins"] == 1
+
+
+async def test_last_seen_in_the_player_ignores_the_hubs_own_requests(env):
+    """Navidrome moves `lastAccessAt` on every request made as the user, the Hub's background ones too."""
+    def player(name: str, client: str, day: int) -> dict:
+        return {"userId": f"nd-{name}", "client": client, "lastSeen": f"2026-10-{day}T10:00:00.5Z"}
+
+    async def seen() -> dict:
+        users = (await env["admin"].get("/api/admin/users")).json()["users"]
+        return {u["username"]: (u["player_seen_at"] or "")[:10] for u in users}
+
+    env["nd"]["players"] = [player("boris", "Tempus", 11), player("boris", "NavidromeUI", 12),
+                            player("boris", "homemusic-hub", 20), player("admin", "homemusic-hub", 21)]
+    assert await seen() == {"admin": "", "boris": "2026-10-12"}  # the admin never opened a player
+
+    env["nd"]["players"] = None  # no answer: Navidrome's own time is better than nothing
+    assert await seen() == {"admin": "", "boris": "2026-10-19"}
 
 
 async def test_user_list_survives_navidrome_admin_api_failure(env):
