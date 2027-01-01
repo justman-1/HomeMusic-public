@@ -188,7 +188,11 @@ async function ask() {
     const w = await api.waveNext(s.id, { played, queued });
     if (session !== s || getListenState().context !== s.context) return;
     remember(s, w);
-    if (w.tracks.length) replaceUpcoming(w.tracks.map(listenTrack));
+    // tracks started while the answer was on its way («Далее» pressed quickly) are not queued a second time
+    const now = getListenState();
+    const started = new Set(now.queue.slice(0, now.index + 1).map((t) => t.ref));
+    const ahead = w.tracks.filter((t) => !started.has(t.ref));
+    if (ahead.length) replaceUpcoming(ahead.map(listenTrack));
     else if (w.pending) setTimeout(() => void ask(), RETRY_MS);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) {
