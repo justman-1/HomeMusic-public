@@ -119,7 +119,7 @@ The old unscoped `hm.recentSearches` localStorage key is not imported into an ac
 | GET | `/api/catalog/album/{ref}` | `AlbumOut` with `tracks: TrackOut[]` (`owned`, `nd_song_id`, `downloading`, `star_pending`) |
 
 `AlbumOut.owned_status`: `full` / `partial` / `none` (badge «в библиотеке» / «частично» / «нет»).
-`TrackOut.explicit` → badge `E`. `TrackOut.cover_small_url` — the cover for lists (Deezer `cover_medium`, 250 px, ~10× fewer bytes than `cover_url`, the 1000 px `cover_xl`); null when the source has only one size, then `cover_url` is used. Same for `CatalogAlbum` (`cover_small_url`) and `CatalogArtist` (`picture_small_url`), the PWA shows `cover_url` only on the screen of the track or album itself. `TrackOut.downloading` — a download of the track is under way (not counting ones
+`TrackOut.explicit` → badge `E`. `TrackOut.cover_small_url` — the cover for lists (Deezer `cover_medium`, 250 px, ~10× fewer bytes than `cover_url`, the 1000 px `cover_xl`); null when the source has only one size, then `cover_url` is used. In a mix and in «Моя волна» a library song without a catalog cover gets its file's one (`/api/nd/cover/<song id>`). Same for `CatalogAlbum` (`cover_small_url`) and `CatalogArtist` (`picture_small_url`), the PWA shows `cover_url` only on the screen of the track or album itself. `TrackOut.downloading` — a download of the track is under way (not counting ones
 queued only for ♥, `DownloadItemOut.star`); `star_pending` — the current user ♥ the track and a download that stars it
 is under way: show the ♥ filled.
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.medialib import library_covers
 from app.api.schemas import PlayEventsOut, WaveNextIn, WaveOut, WaveStartIn, WaveTrackOut
 from app.auth import current_user
 from app.db import get_session
@@ -24,7 +25,8 @@ async def track_outs(s: AsyncSession, cands: list, user_id: int) -> list[WaveTra
         base = by_ref.get(c.track.ref)
         d = base.model_dump() if base is not None else c.track.model_dump()
         if c.nd_song_id:
-            d.update(owned=True, nd_song_id=c.nd_song_id, library_track_id=c.library_track_id or d.get("library_track_id"))
+            d.update(owned=True, nd_song_id=c.nd_song_id, library_track_id=c.library_track_id or d.get("library_track_id"),
+                     **library_covers(d, c.nd_song_id))
         g = wave.top_generator(c)
         tracks.append(WaveTrackOut(**d, generator=g, generator_title=wave.generator_title(g), familiar=c.familiar,
                                    sim=c.sim))

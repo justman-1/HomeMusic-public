@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.medialib import library_covers
 from app.api.schemas import (
     MixOut,
     MixRebuildIn,
@@ -44,7 +45,8 @@ async def mix_out(s: AsyncSession, mix: Mix, user_id: int) -> MixOut:
         d = base.model_dump() if base is not None else {**t.model_dump(), "owned": bool(i.nd_song_id),
                                                         "library_track_id": i.track_id}
         if i.nd_song_id:
-            d.update(owned=True, nd_song_id=i.nd_song_id, library_track_id=i.track_id or d.get("library_track_id"))
+            d.update(owned=True, nd_song_id=i.nd_song_id, library_track_id=i.track_id or d.get("library_track_id"),
+                     **library_covers(d, i.nd_song_id))
         f = i.features_json or {}
         out.append(MixTrackOut(**d, position=i.position, generator=i.generator,
                                generator_title=GENERATOR_TITLES.get(i.generator, i.generator),

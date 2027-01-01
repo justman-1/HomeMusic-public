@@ -210,6 +210,22 @@ async def test_events_start_tracks_and_early_skips_count(monkeypatch: pytest.Mon
     assert st.radios == radios == ["dz:3"]  # the radio of the liked one is asked
 
 
+async def test_a_library_song_shows_the_cover_of_its_file(env) -> None:
+    from app.api.wave import track_outs
+    from app.db import session_scope
+
+    mine, catalog, new = cand(1), cand(2), cand(3)
+    mine.nd_song_id = catalog.nd_song_id = "nd/1"
+    catalog.track.cover_url = "https://deezer.test/big.jpg"
+
+    async with session_scope() as s:
+        a, b, c = await track_outs(s, [mine, catalog, new], 1)
+
+    assert (a.cover_small_url, a.cover_url) == ("/api/nd/cover/nd%2F1?size=300", "/api/nd/cover/nd%2F1?size=1000")
+    assert (b.cover_small_url, b.cover_url) == (None, "https://deezer.test/big.jpg")  # the catalog's stays
+    assert (c.cover_small_url, c.cover_url) == (None, None)
+
+
 # --- the API --------------------------------------------------------------------------------------------------------
 
 

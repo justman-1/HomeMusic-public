@@ -35,6 +35,13 @@ def cover_url(cover_id: str | None, size: int = SMALL_COVER) -> str | None:
     return f"/api/nd/cover/{quote(cover_id, safe='')}?size={size}" if cover_id else None
 
 
+def library_covers(track: dict, nd_song_id: str | None) -> dict:
+    """The covers of a library song the catalog gave none for: Navidrome takes a song id as a cover id too."""
+    if not nd_song_id or track.get("cover_url") or track.get("cover_small_url"):
+        return {}
+    return {"cover_small_url": cover_url(nd_song_id), "cover_url": cover_url(nd_song_id, BIG_COVER)}
+
+
 def album_out(a: dict) -> NdAlbumOut:
     return NdAlbumOut(id=a["id"], title=a.get("name") or a.get("title") or "", artist=a.get("artist") or "",
                       artist_id=a.get("artistId"), year=a.get("year") or None, song_count=a.get("songCount") or 0,

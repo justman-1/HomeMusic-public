@@ -588,6 +588,10 @@ async def test_today_settings_and_rebuild(env, monkeypatch) -> None:
     assert {t["generator"] for t in body["tracks"]} == {"favorites", "ytm_radio"}
     assert body["ready"] == sum(1 for t in body["tracks"] if t["nd_song_id"])
     assert (await client.get(f"/api/mixes/{mix.id}")).json()["tracks"] == body["tracks"]
+    # a library song has no catalog cover: it shows the one of its file
+    assert first["cover_small_url"] == f"/api/nd/cover/{first['nd_song_id']}?size=300"
+    assert first["cover_url"] == f"/api/nd/cover/{first['nd_song_id']}?size=1000"
+    assert all(t["cover_url"] is None for t in body["tracks"] if not t["nd_song_id"])
 
     r = await client.put("/api/mixes/settings", json={"mode": "discover", "mix_hour": 7})
     assert r.status_code == 200 and (r.json()["mode"], r.json()["mix_hour"]) == ("discover", 7)
