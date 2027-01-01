@@ -25,7 +25,7 @@ from app.api.schemas import (
 )
 from app.auth import admin_user, user_navidrome
 from app.db import get_session
-from app.library.navidrome import NavidromeAdmin
+from app.library.navidrome import CLIENT_NAME, NavidromeAdmin
 from app.models import AiUsage, DownloadItem, Invite, Track, Upload, User, utcnow
 
 log = logging.getLogger(__name__)
@@ -52,12 +52,24 @@ def _nd_time(value: Any) -> datetime | None:
 
 
 async def _nd_users() -> list[dict]:
+    """Navidrome's users, each with `playerSeenAt`: the last request of a player. `lastAccessAt` also moves with the
+    Hub's own requests made as the user, so it only stands in when the players cannot be read."""
     try:
         async with NavidromeAdmin() as nd:
-            return await asyncio.wait_for(nd.list_users(), timeout=ND_TIMEOUT_S)
+            users = await asyncio.wait_for(nd.list_users(), timeout=ND_TIMEOUT_S)
+            try:
+                players = await asyncio.wait_for(nd.list_players(), timeout=ND_TIMEOUT_S)
+            except Exception as e:
+                log.warning("navidrome player list failed: %s", e)
+                return [{**u, "playerSeenAt": _nd_time(u.get("lastAccessAt"))} for u in users]
     except Exception as e:
         log.warning("navidrome user list failed: %s", e)
         return []
+    seen: dict[str, datetime] = {}
+    for p in players:
+        if p.get("client") != CLIENT_NAME and (at := _nd_time(p.get("lastSeen"))):
+            seen[p["userId"]] = max(at, seen.get(p["userId"], at))
+    return [{**u, "playerSeenAt": seen.get(u["id"])} for u in users]
 
 
 async def _nd_counts(user: User) -> tuple[int | None, int | None]:
@@ -113,7 +125,7 @@ def _user_out(user: User, stats: dict[str, Any], nd: dict | None, counts: tuple[
     return dict(
         id=user.id, username=user.nd_username, name=(nd or {}).get("name") or "", is_admin=user.is_admin,
         in_hub=True, created_at=user.created_at, last_seen_at=user.last_seen_at,
-        player_seen_at=_nd_time((nd or {}).get("lastAccessAt")), google_email=user.google_email, email=user.email,
+        player_seen_at=(nd or {}).get("playerSeenAt"), google_email=user.google_email, email=user.email,
         starred_songs=counts[0], playlists=counts[1], **stats,
     )
 
@@ -129,7 +141,7 @@ async def users(_: User = Depends(admin_user), s: AsyncSession = Depends(get_ses
     # Navidrome users who never opened the Hub: the admin sees them too (the player works without the Hub)
     out += [AdminUserOut(id=None, username=u.get("userName", ""), name=u.get("name") or "",
                          is_admin=bool(u.get("isAdmin")), in_hub=False, created_at=_nd_time(u.get("createdAt")),
-                         player_seen_at=_nd_time(u.get("lastAccessAt")), starred_songs=None, playlists=None)
+                         player_seen_at=u.get("playerSeenAt"), starred_songs=None, playlists=None)
             for u in nd_by_name.values()]
     month_ago = utcnow() - timedelta(days=30)
     total, last30 = (await s.execute(

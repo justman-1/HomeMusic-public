@@ -113,7 +113,7 @@ class AdminUserOut(BaseModel):
     in_hub: bool = True
     created_at: datetime | None = None
     last_seen_at: datetime | None = None  # last request to the Hub
-    player_seen_at: datetime | None = None  # Navidrome's lastAccessAt (the player, any client)
+    player_seen_at: datetime | None = None  # the last request of any player (not the Hub's own)
     google_email: str | None = None
     email: str | None = None  # registered by email
     invite_note: str | None = None

@@ -282,6 +282,12 @@ class NavidromeAdmin:
         r.raise_for_status()
         return r.json()
 
+    async def list_players(self) -> list[dict]:
+        """The clients of every user (`userId`, `client`, `lastSeen`)."""
+        r = await self._request("GET", "/api/player", params={"_start": 0, "_end": 10000})
+        r.raise_for_status()
+        return r.json()
+
     async def create_user(self, username: str, password: str, name: str = "") -> str:
         """Creates a regular (non-admin) user; returns its Navidrome id."""
         r = await self._request("POST", "/api/user", json={
