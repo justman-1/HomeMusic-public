@@ -657,7 +657,8 @@ async def _vectors(rt: Runtime) -> dict[str, list[float]]:
 
 
 def _match(st: State, ref: str | None, nd: str | None) -> tuple[str, build.Cand | Played] | None:
-    """The handed out track an event names (by its ref or Navidrome song; `nd:<song>` refs too)."""
+    """The handed out track an event names (by its ref or Navidrome song; `nd:<song>` refs too). One that went back
+    to the pool counts too: the client can start it before the answer that took it off the queue arrives."""
     if ref and ref.startswith("nd:"):
         ref, nd = None, nd or ref[3:]
     for c in st.out.values():
@@ -666,6 +667,9 @@ def _match(st: State, ref: str | None, nd: str | None) -> tuple[str, build.Cand 
     for x in reversed(st.played):
         if (ref and x.ref == ref) or (nd and x.nd_song_id == nd):
             return "played", x
+    for c in st.pool.values():
+        if (ref and c.track.ref == ref) or (nd and c.nd_song_id == nd):
+            return "pool", c
     return None
 
 

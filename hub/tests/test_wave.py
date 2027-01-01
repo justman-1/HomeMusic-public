@@ -342,6 +342,26 @@ async def test_the_answer_replaces_the_queue(env, monkeypatch) -> None:
     assert [t["ref"] for t in played][:2] == refs[3:] and refs[0] not in [t["ref"] for t in played]
 
 
+@pytest.mark.parametrize("model", ["v1", "v2"])
+async def test_a_track_started_after_it_left_the_queue_is_not_handed_out_again(env, monkeypatch, model: str) -> None:
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings().cfg.mixes, "taste_model", model)
+    monkeypatch.setattr(wave, "_refill", lambda sid, rt: None)
+    fake_sources(monkeypatch, [tr(5000 + i) for i in range(30)])
+    await history(env["admin"])
+    first = (await env["client"].post("/api/wave/start", json={})).json()
+    sid, late = first["session_id"], first["tracks"][1]["ref"]
+    # quick «Далее»: an answer took the track off the queue while the client was already starting it
+    st = wave._rt[sid].state
+    st.pool[late] = st.out.pop(late)
+
+    r = (await env["client"].post(f"/api/wave/{sid}/next", json={"played": [ev("start", late)], "queued": []})).json()
+
+    assert late not in [t["ref"] for t in r["tracks"]]
+    assert late in [x.ref for x in st.played] and late not in {**st.pool, **st.out}
+
+
 async def test_dislikes_during_the_wave_keep_tracks_and_artists_out(env, monkeypatch) -> None:
     c = env["client"]
     await history(env["admin"])
